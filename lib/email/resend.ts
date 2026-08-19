@@ -67,11 +67,10 @@ export async function sendEnquiryNotificationEmail(data: EnquiryFormData): Promi
                 <td style="padding: 10px 0; color: #071C33; font-weight: bold;">WhatsApp Number:</td>
                 <td style="padding: 10px 0; color: #333333;"><a href="https://wa.me/${data.phone.replace(/[^0-9]/g, "")}" style="color: #071C33; text-decoration: underline;">${data.phone}</a></td>
               </tr>
-              ${data.email ? `
               <tr style="border-bottom: 1px solid #F1ECE3;">
                 <td style="padding: 10px 0; color: #071C33; font-weight: bold;">Email Address:</td>
-                <td style="padding: 10px 0; color: #333333;"><a href="mailto:${data.email}" style="color: #071C33;">${data.email}</a></td>
-              </tr>` : ""}
+                <td style="padding: 10px 0; color: #333333;"><a href="mailto:${data.email}" style="color: #071C33; text-decoration: underline;">${data.email}</a></td>
+              </tr>
               <tr style="border-bottom: 1px solid #F1ECE3;">
                 <td style="padding: 10px 0; color: #071C33; font-weight: bold;">Study Interest:</td>
                 <td style="padding: 10px 0; color: #333333;">${data.studyInterest}</td>

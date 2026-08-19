@@ -45,9 +45,9 @@ export const enquirySchema = z.object({
   email: z
     .string()
     .trim()
+    .min(1, { message: "Please enter your email address" })
     .email({ message: "Please enter a valid email address" })
-    .optional()
-    .or(z.literal("")),
+    .max(150, { message: "Email address must be under 150 characters" }),
   message: z.string().trim().max(1000).optional(),
   source: z.string().optional().default("hero_counselling"),
 });

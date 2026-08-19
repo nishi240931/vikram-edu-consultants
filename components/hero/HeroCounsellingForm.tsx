@@ -165,7 +165,31 @@ export function HeroCounsellingForm({
             )}
           </div>
 
-          {/* Field 2: WhatsApp Number */}
+          {/* Field 2: Email Address */}
+          <div>
+            <label htmlFor="hero-email" className="block text-xs font-bold text-navy-900 uppercase tracking-wider mb-1.5">
+              Email Address <span className="text-gold-600">*</span>
+            </label>
+            <input
+              id="hero-email"
+              type="email"
+              placeholder="Enter your email address"
+              {...register("email")}
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? "email-error" : undefined}
+              className={cn(
+                "w-full px-4 py-3 rounded-xl text-sm bg-ivory-50/70 border text-navy-950 placeholder:text-navy-400 transition-all focus:outline-none focus:bg-white focus:border-navy-800 focus:ring-2 focus:ring-gold-500/40",
+                errors.email ? "border-rose-400 bg-rose-50/20" : "border-ivory-300 hover:border-navy-400"
+              )}
+            />
+            {errors.email && (
+              <p id="email-error" className="text-rose-600 text-xs mt-1 flex items-center gap-1 font-medium">
+                {errors.email.message}
+              </p>
+            )}
+          </div>
+
+          {/* Field 3: WhatsApp Number */}
           <div>
             <label htmlFor="hero-phone" className="block text-xs font-bold text-navy-900 uppercase tracking-wider mb-1.5">
               WhatsApp Number <span className="text-gold-600">*</span>

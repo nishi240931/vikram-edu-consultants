@@ -36,7 +36,7 @@ export async function saveEnquiryToDatabase(data: EnquiryFormData): Promise<Save
 
   if (!supabase) {
     if (isProd) {
-      console.error("[CRITICAL] Supabase is not configured in production environment.");
+      console.error("[CRITICAL] Supabase is not configured in production environment. Please verify NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
       return {
         success: false,
         error: "Database service is not configured. Please contact administrator.",
@@ -58,23 +58,62 @@ export async function saveEnquiryToDatabase(data: EnquiryFormData): Promise<Save
   }
 
   try {
-    const { data: record, error } = await supabase
+    const payload = {
+      name: data.name,
+      email: data.email,
+      phone: data.phone,
+      study_interest: data.studyInterest,
+      country_preference: data.country,
+      message: data.message || null,
+      source: data.source || "website",
+      status: "pending",
+      created_at: new Date().toISOString(),
+    };
+
+    // Primary insert with email
+    let { data: record, error } = await supabase
       .from("enquiries")
-      .insert([
-        {
-          name: data.name,
-          phone: data.phone,
-          email: data.email || null,
-          study_interest: data.studyInterest,
-          country_preference: data.country,
-          message: data.message || null,
-          source: data.source || "website",
-          status: "pending",
-          created_at: new Date().toISOString(),
-        },
-      ])
-      .select("id")
-      .single();
+      .insert([payload])
+      .select("id");
+
+    // If error indicates table doesn't exist yet
+    if (error && (error.code === "PGRST205" || error.message?.includes("Could not find the table"))) {
+      console.error(
+        "[Supabase Schema Missing] The 'enquiries' table was not found in Supabase. Please execute the SQL migration in supabase/schema.sql in your Supabase SQL Editor.",
+        error
+      );
+      return {
+        success: false,
+        error: "Table 'enquiries' does not exist in Supabase database. Please run supabase/schema.sql.",
+      };
+    }
+
+    // If error is due to missing 'email' column on a pre-existing table
+    if (error && error.message && error.message.toLowerCase().includes("email")) {
+      console.warn("[Supabase Notice] Email column missing in enquiries table. Falling back to appending email to message field while preserving data.");
+      const fallbackPayload = {
+        name: data.name,
+        phone: data.phone,
+        study_interest: data.studyInterest,
+        country_preference: data.country,
+        message: `[Student Email: ${data.email}] ${data.message || ""}`.trim(),
+        source: data.source || "website",
+        status: "pending",
+        created_at: new Date().toISOString(),
+      };
+
+      const fallbackResult = await supabase
+        .from("enquiries")
+        .insert([fallbackPayload])
+        .select("id");
+
+      if (!fallbackResult.error) {
+        return {
+          success: true,
+          id: fallbackResult.data?.[0]?.id || `enquiry-${Date.now()}`,
+        };
+      }
+    }
 
     if (error) {
       console.error("[Supabase Error] Failed to insert enquiry:", error);
@@ -86,7 +125,7 @@ export async function saveEnquiryToDatabase(data: EnquiryFormData): Promise<Save
 
     return {
       success: true,
-      id: record?.id,
+      id: record?.[0]?.id || `enquiry-${Date.now()}`,
     };
   } catch (err: any) {
     console.error("[Supabase Exception] Failed to save enquiry:", err);

@@ -25,6 +25,7 @@ export function HeroCounsellingForm({
 }: HeroCounsellingFormProps) {
   const [submissionState, setSubmissionState] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string>("");
+  const [submittedInfo, setSubmittedInfo] = useState<{ name: string; email: string } | null>(null);
 
   const {
     register,
@@ -71,6 +72,7 @@ export function HeroCounsellingForm({
         throw new Error(result.error || "Something went wrong. Please try again or contact us directly at 98852 98821.");
       }
 
+      setSubmittedInfo({ name: data.name, email: data.email });
       setSubmissionState("success");
       reset();
     } catch (err: any) {
@@ -112,16 +114,22 @@ export function HeroCounsellingForm({
             <CheckCircle2 className="w-9 h-9" />
           </div>
           <div className="space-y-2">
-            <h3 className="text-lg font-bold text-navy-800">Thank You!</h3>
+            <h3 className="text-lg font-bold text-navy-800">
+              Thank You{submittedInfo?.name ? `, ${submittedInfo.name}` : ""}!
+            </h3>
             <p className="text-sm text-navy-600 leading-relaxed max-w-sm mx-auto">
-              Your details have been received. Our senior counsellor will get in touch with you soon.
+              Your enquiry has been received. We&apos;ve sent a confirmation email to{" "}
+              <span className="font-semibold text-navy-900">{submittedInfo?.email}</span>. Our counselling team will review your details and contact you shortly.
             </p>
           </div>
           <div className="pt-4">
             <button
               type="button"
-              onClick={() => setSubmissionState("idle")}
-              className="text-xs font-semibold text-navy-700 hover:text-gold-600 underline underline-offset-4"
+              onClick={() => {
+                setSubmittedInfo(null);
+                setSubmissionState("idle");
+              }}
+              className="text-xs font-semibold text-navy-700 hover:text-gold-600 underline underline-offset-4 cursor-pointer"
             >
               Submit another query
             </button>

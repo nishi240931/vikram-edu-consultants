@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { enquirySchema } from "@/lib/validations/enquirySchema";
 import { saveEnquiryToDatabase } from "@/lib/supabase/client";
-import { sendEnquiryNotificationEmail } from "@/lib/email/resend";
+import {
+  sendInternalLeadNotification,
+  sendStudentConfirmationEmail,
+} from "@/lib/email/resend";
 
 export async function POST(req: NextRequest) {
   try {
@@ -22,40 +25,49 @@ export async function POST(req: NextRequest) {
 
     const validatedData = parseResult.data;
 
-    // 2. Persist to Database (Supabase) and Send Email (Resend)
-    const [dbResult, emailResult] = await Promise.allSettled([
-      saveEnquiryToDatabase(validatedData),
-      sendEnquiryNotificationEmail(validatedData),
+    // 2. Persist to Database (Supabase)
+    const dbResult = await saveEnquiryToDatabase(validatedData);
+    if (!dbResult.success) {
+      console.warn("[API Notice] Supabase database persistence notice:", dbResult.error);
+    }
+
+    // 3. Send Emails in parallel
+    // Email 1: Internal lead notification to info@vikrameduconsultants.com
+    // Email 2: Student confirmation to validatedData.email
+    const [internalEmailResult, studentEmailResult] = await Promise.allSettled([
+      sendInternalLeadNotification(validatedData),
+      sendStudentConfirmationEmail(validatedData),
     ]);
 
-    const isDbSuccess = dbResult.status === "fulfilled" && dbResult.value.success;
-    const isEmailSuccess = emailResult.status === "fulfilled" && emailResult.value.success;
+    const isInternalSuccess = internalEmailResult.status === "fulfilled" && internalEmailResult.value.success;
+    const isStudentSuccess = studentEmailResult.status === "fulfilled" && studentEmailResult.value.success;
 
-    const dbError = dbResult.status === "fulfilled" ? dbResult.value.error : String(dbResult.reason);
-    const emailError = emailResult.status === "fulfilled" ? emailResult.value.error : String(emailResult.reason);
+    if (!isInternalSuccess) {
+      const err = internalEmailResult.status === "fulfilled" ? internalEmailResult.value.error : internalEmailResult.reason;
+      console.warn("[API Notice] Internal lead notification email issue:", err);
+    }
 
-    // If at least one channel captured the lead, return success!
-    if (isDbSuccess || isEmailSuccess) {
-      const enquiryId = (dbResult.status === "fulfilled" && dbResult.value.id) || `lead-${Date.now()}`;
-      
-      if (!isDbSuccess) {
-        console.warn("[API Notice] Database capture encountered an issue, but Email notification succeeded:", dbError);
-      }
-      if (!isEmailSuccess) {
-        console.warn("[API Notice] Email notification encountered an issue, but Database capture succeeded:", emailError);
-      }
+    if (!isStudentSuccess) {
+      const err = studentEmailResult.status === "fulfilled" ? studentEmailResult.value.error : studentEmailResult.reason;
+      console.warn("[API Notice] Student confirmation email issue:", err);
+    }
 
+    // If at least one channel captured the lead (DB or Emails), return a friendly success state!
+    if (dbResult.success || isInternalSuccess || isStudentSuccess) {
       return NextResponse.json({
         success: true,
-        message: "Thank you! Your enquiry has been received. Our senior counsellor will get in touch with you shortly.",
-        id: enquiryId,
+        message: `Thank you, ${validatedData.name}! Your enquiry has been received. We've sent a confirmation email to ${validatedData.email}. Our counselling team will contact you shortly.`,
+        studentName: validatedData.name,
+        studentEmail: validatedData.email,
+        id: dbResult.id || `lead-${Date.now()}`,
       });
     }
 
-    // Both channels failed
-    console.error("[API Error] Both Database and Email notification failed:", {
-      databaseError: dbError,
-      emailError: emailError,
+    // Complete failure of all three systems
+    console.error("[API Error] All channels failed for enquiry:", {
+      dbError: dbResult.error,
+      internalEmailError: internalEmailResult,
+      studentEmailError: studentEmailResult,
     });
 
     return NextResponse.json(
